@@ -1,4 +1,4 @@
-const CACHE = 'finanzas-v1';
+const CACHE = 'finanzas-v2';
 const FILES = [
   '/finanzas/',
   '/finanzas/index.html',

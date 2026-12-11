@@ -26,6 +26,7 @@
     --expense: #ef4444;
     --save: #0284c7;
     --warn: #f59e0b;
+    --bam: #0d9488;
     --radius: 14px;
     --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 14px rgba(0,0,0,.04);
   }
@@ -41,6 +42,7 @@
       --income: #4ade80;
       --expense: #f87171;
       --save: #38bdf8;
+      --bam: #2dd4bf;
       --shadow: 0 1px 3px rgba(0,0,0,.4);
     }
   }
@@ -57,10 +59,10 @@
 
   /* Pestañas */
   .tabs-wrap { position: sticky; top: 0; z-index: 20; background: var(--bg); padding: 8px 0 6px; }
-  .tabs { max-width: 1100px; margin: 0 auto; padding: 0 16px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .tabs { max-width: 1100px; margin: 0 auto; padding: 0 16px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
   .tab-btn {
     background: var(--card); color: var(--muted); box-shadow: var(--shadow);
-    min-height: 52px; padding: 4px 2px; font-size: .72rem; font-weight: 700;
+    min-height: 52px; padding: 4px 1px; font-size: .64rem; font-weight: 700;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   }
   .tab-btn span { font-size: 1.15rem; line-height: 1; }
@@ -149,6 +151,7 @@
   .mv-date { color: var(--muted); font-size: .78rem; width: 38px; text-align: center; flex: none; line-height: 1.2; }
   .mv-main { flex: 1; min-width: 0; }
   .mv-name { font-weight: 700; word-break: break-word; }
+  .mv-sub { color: var(--muted); font-size: .78rem; margin-top: 2px; }
   .chip { display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px 8px; border-radius: 99px; color: #fff; margin-top: 3px; }
   .mv-amt { font-weight: 800; white-space: nowrap; }
   .mv-amt.ingreso, .mv-amt.retiro { color: var(--income); } .mv-amt.gasto { color: var(--expense); } .mv-amt.ahorro { color: var(--save); }
@@ -222,6 +225,22 @@
   .alc-in { color: var(--save); } .alc-out { color: var(--expense); }
   .stat.jar b { color: #db2777; }
   .mv-amt.alcancia { color: var(--save); } .mv-amt.alcretiro { color: var(--income); }
+
+  /* Recargas */
+  .rec-bal { font-size: 2rem; font-weight: 800; color: var(--bam); line-height: 1.1; word-break: break-word; }
+  .rec-bal.neg { color: var(--expense); }
+  .stat.bam b { color: var(--bam); }
+  .stat.owed b { color: var(--warn); }
+  .mv-amt.bam-in { color: var(--bam); } .mv-amt.bam-out { color: var(--expense); }
+  .mini-sel { width: auto; min-height: 34px; font-size: .8rem; padding: 3px 8px; margin-top: 4px; }
+  .person { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
+  .person-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .person-name { font-weight: 800; word-break: break-word; }
+  .person-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: .88rem; }
+  .person-stats small { display: block; color: var(--muted); font-size: .72rem; font-weight: 600; }
+  .person-stats .owe { color: var(--warn); font-weight: 800; }
+  .person-stats .gain { color: var(--income); font-weight: 800; }
+  .person-detail { border-top: 1px solid var(--line); margin-top: 4px; }
   .toast {
     position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 30px); max-width: min(92vw, 460px);
     background: #111827; color: #fff; padding: 12px 16px; border-radius: 12px; font-size: .92rem;
@@ -245,6 +264,7 @@
     <button class="tab-btn" role="tab" data-tab="movs"     type="button"><span>📝</span>Registrar</button>
     <button class="tab-btn" role="tab" data-tab="ahorro"   type="button"><span>🐷</span>Ahorro</button>
     <button class="tab-btn" role="tab" data-tab="analisis" type="button"><span>📊</span>Análisis</button>
+    <button class="tab-btn" role="tab" data-tab="recargas" type="button"><span>📲</span>Recargas</button>
     <button class="tab-btn" role="tab" data-tab="ajustes"  type="button"><span>⚙️</span>Ajustes</button>
   </nav>
 </div>
@@ -267,9 +287,10 @@
           <div class="stat gas"><small>Gastos</small><b id="st-gas">C$0</b></div>
           <div class="stat aho"><small>Ahorrado este mes</small><b id="st-aho">C$0</b></div>
           <div class="stat" id="st-saldo-box"><small>Saldo disponible</small><b id="st-saldo">C$0</b></div>
-          <div class="stat jar" style="grid-column:1 / -1"><small>🐷 En tu alcancía ahora</small><b id="st-jar">C$0</b></div>
+          <div class="stat jar"><small>🐷 En tu alcancía ahora</small><b id="st-jar">C$0</b></div>
+          <div class="stat bam"><small>📲 En Bampro (aparte)</small><b id="st-bam">C$0</b></div>
         </div>
-        <p class="hint">Saldo = ingresos − gastos pagados con tu saldo − lo que apartaste (metas y alcancía). Lo que pagas desde la alcancía cuenta en Gastos, pero no baja tu saldo otra vez.</p>
+        <p class="hint">Saldo = ingresos − gastos pagados con tu saldo − lo que apartaste (metas y alcancía). Lo que pagas desde la alcancía cuenta en Gastos, pero no baja tu saldo otra vez. El saldo de Bampro no cuenta aquí hasta que lo pases a ingreso.</p>
       </div>
 
       <div class="card">
@@ -440,6 +461,74 @@
     </div>
   </section>
 
+  <!-- RECARGAS -->
+  <section class="tab" id="tab-recargas" role="tabpanel" hidden>
+    <div class="col">
+      <div class="card">
+        <h2>📲 Mi saldo de Bampro</h2>
+        <div class="rec-bal" id="rec-bal">C$0</div>
+        <p class="hint" style="margin:2px 0 0">Este dinero está aparte: solo llega a tu saldo disponible cuando lo pasas a ingreso.</p>
+        <div class="goal-act" style="margin-top:12px">
+          <input id="rec-amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Monto C$" aria-label="Monto para Bampro">
+          <button class="btn-main" id="rec-add" type="button">Agregar saldo</button>
+          <button class="btn-sec" id="rec-out" type="button">Pasar a ingreso</button>
+        </div>
+        <div class="stats" style="margin-top:12px">
+          <div class="stat owed"><small>Por cobrar</small><b id="rec-owed">C$0</b></div>
+          <div class="stat ing"><small>Ganancia cobrada</small><b id="rec-gain">C$0</b></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Nueva venta de recarga</h2>
+        <form id="rec-form" autocomplete="off" novalidate>
+          <label>Nombre de la persona
+            <input id="r-person" type="text" maxlength="40" list="rec-people" placeholder="Ej: Juan" required>
+            <datalist id="rec-people"></datalist>
+          </label>
+          <div class="row">
+            <label>Monto de la recarga (C$)
+              <input id="r-amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" required>
+            </label>
+            <label>Ganancia (C$)
+              <input id="r-profit" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0">
+            </label>
+          </div>
+          <div class="row">
+            <label>Estado
+              <select id="r-status">
+                <option value="pagado">Ya pagó</option>
+                <option value="pendiente">No ha pagado</option>
+                <option value="especial">Especial</option>
+              </select>
+            </label>
+            <label>Fecha
+              <input id="r-date" type="date" required>
+            </label>
+          </div>
+          <p class="hint" style="margin:0">Siempre baja de Bampro el monto de la recarga. Si ya pagó, se crea un ingreso "Recarga" por monto + ganancia. Si es especial, no se crea ingreso.</p>
+          <p class="error" id="r-error" role="alert"></p>
+          <button class="btn-main" type="submit">Registrar venta</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <h2>👥 Por persona</h2>
+        <div id="rec-persons" style="display:grid;gap:12px"></div>
+      </div>
+
+      <div class="card">
+        <div class="mv-head">
+          <h2 style="margin:0">Historial</h2>
+          <select id="rec-filter" aria-label="Filtrar por persona"></select>
+        </div>
+        <div id="rec-history"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- AJUSTES -->
   <section class="tab" id="tab-ajustes" role="tabpanel" hidden>
     <div class="col">
@@ -495,6 +584,9 @@
   var DEF_CATS = [['cat-comida', 'Comida'], ['cat-transporte', 'Transporte'], ['cat-servicios', 'Servicios'],
                   ['cat-estudios', 'Estudios'], ['cat-salud', 'Salud'], ['cat-ocio', 'Ocio'], ['cat-otros', 'Otros']];
   var TYPES = ['ingreso', 'gasto', 'ahorro', 'retiro', 'alcancia', 'alcretiro'];
+  var STATUSES = ['pagado', 'pendiente', 'especial'];
+  var STATUS_LABEL = { pagado: 'Ya pagó', pendiente: 'No ha pagado', especial: 'Especial' };
+  var STATUS_COLOR = { pagado: '#16a34a', pendiente: '#d97706', especial: '#8b5cf6' };
   var MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   var NONE = '_none';
 
@@ -527,10 +619,12 @@
     return e;
   }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+  function shortDate(s) { var d = parseDate(s); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1); }
 
   /* ---------- Datos ---------- */
-  var state = { tx: [], cats: [], goals: [], quick: [] };
+  var state = { tx: [], cats: [], goals: [], quick: [], rec: emptyRec() };
 
+  function emptyRec() { return { deposits: [], sales: [], transfers: [] }; }
   function defaultCats() {
     return DEF_CATS.map(function (c, i) { return { id: c[0], name: c[1], budget: 0, color: PALETTE[i % PALETTE.length] }; });
   }
@@ -583,6 +677,32 @@
     });
     return out.slice(0, 30);
   }
+  function cleanRec(o) {
+    var out = emptyRec();
+    if (!o || typeof o !== 'object') return out;
+    var used = {};
+    function ok(x) { if (!x || typeof x.id !== 'string' || !x.id || used[x.id] || !validDate(x.date)) return false; used[x.id] = true; return true; }
+    function amt(v) { var a = +v; return (isFinite(a) && a > 0 && a <= 1e9) ? round2(a) : 0; }
+    (Array.isArray(o.deposits) ? o.deposits : []).forEach(function (d) {
+      if (!ok(d)) return; var a = amt(d.amount); if (!a) return;
+      out.deposits.push({ id: d.id, date: d.date, amount: a });
+    });
+    (Array.isArray(o.transfers) ? o.transfers : []).forEach(function (t) {
+      if (!ok(t)) return; var a = amt(t.amount); if (!a) return;
+      out.transfers.push({ id: t.id, date: t.date, amount: a, txId: typeof t.txId === 'string' ? t.txId : '' });
+    });
+    (Array.isArray(o.sales) ? o.sales : []).forEach(function (s) {
+      if (!ok(s) || typeof s.person !== 'string' || !s.person.trim() || STATUSES.indexOf(s.status) === -1) return;
+      var a = amt(s.amount); if (!a) return;
+      var p = +s.profit; if (!isFinite(p) || p < 0 || p > 1e9) p = 0;
+      out.sales.push({
+        id: s.id, date: s.date, person: s.person.trim().slice(0, 40), amount: a, profit: round2(p), status: s.status,
+        txId: s.status === 'pagado' && typeof s.txId === 'string' ? s.txId : '',
+        paidDate: s.status === 'pagado' && validDate(s.paidDate) ? s.paidDate : ''
+      });
+    });
+    return out;
+  }
 
   try {
     var raw = localStorage.getItem(KEY);
@@ -593,14 +713,21 @@
         state.cats = Array.isArray(p.cats) ? cleanCats(p.cats) : defaultCats();
         state.goals = cleanGoals(p.goals);
         state.quick = cleanQuick(p.quick);
+        state.rec = cleanRec(p.rec);
       }
     } else {
       state.cats = defaultCats();
     }
-  } catch (e) { state = { tx: [], cats: defaultCats(), goals: [], quick: [] }; }
+  } catch (e) { state = { tx: [], cats: defaultCats(), goals: [], quick: [], rec: emptyRec() }; }
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* sin almacenamiento */ }
+  }
+  // Para poder deshacer cambios que tocan movimientos y recargas a la vez
+  function snapshot() { return JSON.stringify({ tx: state.tx, rec: state.rec }); }
+  function restore(snap) {
+    var o = JSON.parse(snap);
+    state.tx = o.tx; state.rec = o.rec; save(); render();
   }
 
   /* ---------- Cálculos ---------- */
@@ -653,6 +780,14 @@
     });
     return round2(s);
   }
+  // Saldo de Bampro = lo que agregaste − recargas enviadas (pagadas, pendientes o especiales) − lo pasado a ingreso
+  function bamBalance(skipDepId) {
+    var s = 0;
+    state.rec.deposits.forEach(function (d) { if (d.id !== skipDepId) s += d.amount; });
+    state.rec.sales.forEach(function (x) { s -= x.amount; });
+    state.rec.transfers.forEach(function (x) { s -= x.amount; });
+    return round2(s);
+  }
 
   /* ---------- Avisos ---------- */
   var elToast = $('toast'), toastTimer = null;
@@ -671,7 +806,7 @@
 
   /* ---------- Pestañas y mes ---------- */
   var tab = 'inicio';
-  var TABS = ['inicio', 'movs', 'ahorro', 'analisis', 'ajustes'];
+  var TABS = ['inicio', 'movs', 'ahorro', 'analisis', 'recargas', 'ajustes'];
   try { var st = localStorage.getItem(TKEY); if (TABS.indexOf(st) !== -1) tab = st; } catch (e) { /* nada */ }
 
   function showTab(name) {
@@ -680,7 +815,7 @@
     TABS.forEach(function (t) { $('tab-' + t).hidden = t !== name; });
     var btns = document.querySelectorAll('.tab-btn');
     for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-selected', btns[i].dataset.tab === name ? 'true' : 'false');
-    $('monthbar').hidden = (name === 'ahorro' || name === 'ajustes');
+    $('monthbar').hidden = (name === 'ahorro' || name === 'ajustes' || name === 'recargas');
     window.scrollTo(0, 0);
   }
   function setMonth(m) {
@@ -703,6 +838,7 @@
     $('st-saldo').textContent = money(s.saldo);
     $('st-saldo-box').className = 'stat' + (s.saldo < 0 ? ' neg' : '');
     $('st-jar').textContent = money(jarBalance());
+    $('st-bam').textContent = money(bamBalance());
   }
 
   function renderDaily(s) {
@@ -870,8 +1006,13 @@
       del.addEventListener('click', function () {
         if (!confirm('¿Eliminar "' + label + '" (' + money(t.amount) + ')?')) return;
         if (t.type === 'alcancia' && jarBalance(t.id) < 0) { toast('No puedes borrar este depósito: ya usaste esas monedas de la alcancía.'); return; }
-        state.tx = state.tx.filter(function (x) { return x.id !== t.id; }); save(); render();
-        toast('Movimiento eliminado', function () { state.tx.push(t); save(); render(); });
+        var snap = snapshot();
+        state.tx = state.tx.filter(function (x) { return x.id !== t.id; });
+        // Si este ingreso venía de Recargas, se ajusta el registro de Recargas para no dejarlo desfasado
+        state.rec.sales.forEach(function (s) { if (s.txId === t.id) { s.status = 'pendiente'; s.txId = ''; s.paidDate = ''; } });
+        state.rec.transfers = state.rec.transfers.filter(function (x) { return x.txId !== t.id; });
+        save(); render();
+        toast('Movimiento eliminado', function () { restore(snap); });
       });
       row.appendChild(del);
       box.appendChild(row);
@@ -1168,6 +1309,171 @@
     return round2(a);
   }
 
+  /* ---------- Recargas ---------- */
+  var openPerson = {};          // personas con el detalle desplegado
+  function personKey(n) { return n.trim().toLowerCase(); }
+
+  // Cambia el estado de una venta y crea o quita el ingreso "Recarga" según corresponda
+  function setSaleStatus(s, st) {
+    if (s.status === st) return;
+    var snap = snapshot();
+    if (s.txId) { var old = s.txId; state.tx = state.tx.filter(function (x) { return x.id !== old; }); s.txId = ''; }
+    s.paidDate = '';
+    s.status = st;
+    if (st === 'pagado') {
+      var d = todayStr();
+      var t = { id: uid(), date: d, type: 'ingreso', concept: 'Recarga', amount: round2(s.amount + s.profit), cat: '', goal: '', pay: '' };
+      state.tx.push(t); s.txId = t.id; s.paidDate = d;
+    }
+    save(); render();
+    toast(s.person + ': ' + STATUS_LABEL[st] + (st === 'pagado' ? ' · ingreso de ' + money(s.amount + s.profit) + ' registrado' : ''), function () { restore(snap); });
+  }
+
+  function saleRow(s) {
+    var row = el('div', 'mv');
+    row.appendChild(el('div', 'mv-date', shortDate(s.date)));
+    var main = el('div', 'mv-main');
+    main.appendChild(el('div', 'mv-name', s.person));
+    var chip = el('span', 'chip', STATUS_LABEL[s.status]); chip.style.background = STATUS_COLOR[s.status];
+    main.appendChild(chip);
+    var sub = 'Recarga ' + money(s.amount) + ' · ganancia ' + money(s.profit);
+    if (s.status === 'pagado') sub += ' · cobrado ' + money(s.amount + s.profit) + (s.paidDate && s.paidDate !== s.date ? ' (' + shortDate(s.paidDate) + ')' : '');
+    else if (s.status === 'pendiente') sub += ' · debe ' + money(s.amount + s.profit);
+    main.appendChild(el('div', 'mv-sub', sub));
+    var sel = document.createElement('select'); sel.className = 'mini-sel';
+    sel.setAttribute('aria-label', 'Cambiar estado de la recarga de ' + s.person);
+    STATUSES.forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = STATUS_LABEL[k]; sel.appendChild(o); });
+    sel.value = s.status;
+    sel.addEventListener('change', function () { setSaleStatus(s, sel.value); });
+    main.appendChild(sel);
+    row.appendChild(main);
+    row.appendChild(el('div', 'mv-amt bam-out', '−' + money(s.amount)));
+    var del = el('button', 'del', '✕'); del.type = 'button'; del.setAttribute('aria-label', 'Eliminar la recarga de ' + s.person);
+    del.addEventListener('click', function () {
+      if (!confirm('¿Eliminar la recarga de ' + s.person + ' (' + money(s.amount) + ')?' + (s.txId ? ' También se quitará su ingreso.' : '') + ' El monto vuelve al saldo de Bampro.')) return;
+      var snap = snapshot();
+      if (s.txId) { var tid = s.txId; state.tx = state.tx.filter(function (x) { return x.id !== tid; }); }
+      state.rec.sales = state.rec.sales.filter(function (x) { return x.id !== s.id; });
+      save(); render();
+      toast('Recarga eliminada', function () { restore(snap); });
+    });
+    row.appendChild(del);
+    return row;
+  }
+
+  function otherRow(kind, x) {
+    var row = el('div', 'mv');
+    row.appendChild(el('div', 'mv-date', shortDate(x.date)));
+    var main = el('div', 'mv-main');
+    var dep = kind === 'dep';
+    main.appendChild(el('div', 'mv-name', dep ? 'Saldo agregado a Bampro' : 'Pasado a ingreso'));
+    var chip = el('span', 'chip', dep ? '📲 Bampro · entra' : '📲 Bampro → ingreso'); chip.style.background = dep ? '#0d9488' : '#0284c7';
+    main.appendChild(chip);
+    row.appendChild(main);
+    row.appendChild(el('div', 'mv-amt ' + (dep ? 'bam-in' : 'bam-out'), (dep ? '+' : '−') + money(x.amount)));
+    var del = el('button', 'del', '✕'); del.type = 'button'; del.setAttribute('aria-label', 'Eliminar este movimiento de Bampro');
+    del.addEventListener('click', function () {
+      if (dep && bamBalance(x.id) < 0) { toast('No puedes borrar este saldo: ya lo usaste en recargas o pases a ingreso.'); return; }
+      if (!confirm('¿Eliminar ' + (dep ? 'el saldo agregado' : 'el pase a ingreso') + ' de ' + money(x.amount) + '?' + (!dep ? ' También se quitará el ingreso creado.' : ''))) return;
+      var snap = snapshot();
+      if (dep) state.rec.deposits = state.rec.deposits.filter(function (d) { return d.id !== x.id; });
+      else {
+        if (x.txId) { var tid = x.txId; state.tx = state.tx.filter(function (t) { return t.id !== tid; }); }
+        state.rec.transfers = state.rec.transfers.filter(function (t) { return t.id !== x.id; });
+      }
+      save(); render();
+      toast('Movimiento eliminado', function () { restore(snap); });
+    });
+    row.appendChild(del);
+    return row;
+  }
+
+  function renderRec() {
+    var bal = bamBalance();
+    $('rec-bal').textContent = money(bal);
+    $('rec-bal').className = 'rec-bal' + (bal < 0 ? ' neg' : '');
+
+    var owed = 0, gain = 0;
+    state.rec.sales.forEach(function (s) {
+      if (s.status === 'pendiente') owed += s.amount + s.profit;
+      if (s.status === 'pagado') gain += s.profit;
+    });
+    $('rec-owed').textContent = money(round2(owed));
+    $('rec-gain').textContent = money(round2(gain));
+
+    // Personas
+    var people = {};
+    state.rec.sales.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (s) {
+      var k = personKey(s.person);
+      if (!people[k]) people[k] = { key: k, name: s.person, sales: [], total: 0, paid: 0, owed: 0, special: 0, gain: 0 };
+      var p = people[k];
+      p.name = s.person; p.sales.push(s); p.total += s.amount;
+      if (s.status === 'pagado') { p.paid += s.amount + s.profit; p.gain += s.profit; }
+      else if (s.status === 'pendiente') p.owed += s.amount + s.profit;
+      else p.special += s.amount;
+    });
+    var plist = Object.keys(people).map(function (k) { return people[k]; })
+      .sort(function (a, b) { return (b.owed - a.owed) || (b.total - a.total); });
+
+    var dl = $('rec-people'); clear(dl);
+    plist.forEach(function (p) { var o = document.createElement('option'); o.value = p.name; dl.appendChild(o); });
+
+    var flt = $('rec-filter'), cur = flt.value; clear(flt);
+    var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Todo el historial'; flt.appendChild(o0);
+    plist.forEach(function (p) { var o = document.createElement('option'); o.value = p.key; o.textContent = p.name; flt.appendChild(o); });
+    flt.value = people[cur] ? cur : '';
+
+    var box = $('rec-persons'); clear(box);
+    if (!plist.length) box.appendChild(el('div', 'empty', 'Aún no has registrado ventas de recarga.'));
+    plist.forEach(function (p) {
+      var card = el('div', 'person');
+      var top = el('div', 'person-top');
+      top.appendChild(el('div', 'person-name', '👤 ' + p.name));
+      var open = !!openPerson[p.key];
+      var tg = el('button', 'btn-sec', open ? 'Ocultar' : 'Ver detalle'); tg.type = 'button';
+      tg.style.minHeight = '38px';
+      tg.addEventListener('click', function () { openPerson[p.key] = !open; renderRec(); });
+      top.appendChild(tg); card.appendChild(top);
+
+      var st = el('div', 'person-stats');
+      function cell(label, val, cls) {
+        var c = el('div', ''); c.appendChild(el('small', '', label)); c.appendChild(el('span', cls || '', money(round2(val)))); st.appendChild(c);
+      }
+      cell('Total en recargas (' + p.sales.length + ')', p.total);
+      cell('Te debe', p.owed, p.owed > 0 ? 'owe' : '');
+      cell('Ya pagó', p.paid);
+      cell('Tu ganancia cobrada', p.gain, 'gain');
+      if (p.special > 0) cell('Especiales', p.special);
+      card.appendChild(st);
+
+      if (open) {
+        var det = el('div', 'person-detail');
+        p.sales.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.id < b.id ? 1 : -1); })
+          .forEach(function (s) { det.appendChild(saleRow(s)); });
+        card.appendChild(det);
+      }
+      box.appendChild(card);
+    });
+
+    // Historial completo
+    var hbox = $('rec-history'); clear(hbox);
+    var f = flt.value, ev = [];
+    state.rec.sales.forEach(function (s) { if (!f || personKey(s.person) === f) ev.push({ k: 'sale', x: s }); });
+    if (!f) {
+      state.rec.deposits.forEach(function (d) { ev.push({ k: 'dep', x: d }); });
+      state.rec.transfers.forEach(function (t) { ev.push({ k: 'tr', x: t }); });
+    }
+    ev.sort(function (a, b) { return a.x.date < b.x.date ? 1 : a.x.date > b.x.date ? -1 : (a.x.id < b.x.id ? 1 : -1); });
+    if (!ev.length) { hbox.appendChild(el('div', 'empty', 'Todavía no hay transacciones.')); return; }
+    ev.forEach(function (e) { hbox.appendChild(e.k === 'sale' ? saleRow(e.x) : otherRow(e.k, e.x)); });
+  }
+
+  function recAmount() {
+    var inp = $('rec-amount'), a = Number(inp.value);
+    if (!inp.value.trim() || !isFinite(a) || a <= 0 || a > 1e9) { toast('Escribe un monto mayor que 0.'); inp.focus(); return null; }
+    return round2(a);
+  }
+
   /* ---------- Render general ---------- */
   var rendering = false, pendingRender = false;
   function render() {
@@ -1195,6 +1501,7 @@
     renderGoals();
     renderWhere(s);
     renderCompare();
+    renderRec();
     renderCatSettings();
     renderQuickSettings();
     applyFormType();
@@ -1202,7 +1509,7 @@
 
   /* ---------- Respaldo ---------- */
   function exportData() {
-    var payload = { app: 'mis-finanzas', version: 2, tx: state.tx, cats: state.cats, goals: state.goals, quick: state.quick };
+    var payload = { app: 'mis-finanzas', version: 3, tx: state.tx, cats: state.cats, goals: state.goals, quick: state.quick, rec: state.rec };
     var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a'); a.href = url; a.download = 'mis-finanzas-respaldo-' + todayStr() + '.json';
@@ -1215,15 +1522,22 @@
     try { data = JSON.parse(text); } catch (e) { toast('El archivo no es un respaldo válido.'); return; }
     if (!data || typeof data !== 'object' || !Array.isArray(data.tx)) { toast('El archivo no es un respaldo válido.'); return; }
     var tx = data.tx.map(cleanTx).filter(Boolean), cats = cleanCats(data.cats), goals = cleanGoals(data.goals), quick = cleanQuick(data.quick);
-    if (!tx.length && !cats.length && !goals.length && !quick.length) { toast('El respaldo no tiene datos para importar.'); return; }
-    if (!confirm('Se importarán ' + tx.length + ' movimientos, ' + goals.length + ' metas y ' + quick.length +
-      ' atajos. Se unirán con lo que ya tienes; si algo existe en los dos lados, se usa lo del respaldo. ¿Continuar?')) return;
+    var rec = cleanRec(data.rec);   // un respaldo antiguo sin "rec" simplemente trae las recargas vacías
+    var recN = rec.deposits.length + rec.sales.length + rec.transfers.length;
+    if (!tx.length && !cats.length && !goals.length && !quick.length && !recN) { toast('El respaldo no tiene datos para importar.'); return; }
+    if (!confirm('Se importarán ' + tx.length + ' movimientos, ' + goals.length + ' metas, ' + quick.length +
+      ' atajos y ' + recN + ' registros de recargas. Se unirán con lo que ya tienes; si algo existe en los dos lados, se usa lo del respaldo. ¿Continuar?')) return;
     function merge(cur, inc) {
       var by = {}; cur.forEach(function (x) { by[x.id] = x; }); inc.forEach(function (x) { by[x.id] = x; });
       return Object.keys(by).map(function (k) { return by[k]; });
     }
     state.tx = merge(state.tx, tx); state.cats = merge(state.cats, cats).slice(0, 20);
     state.goals = merge(state.goals, goals); state.quick = merge(state.quick, quick).slice(0, 30);
+    state.rec = {
+      deposits: merge(state.rec.deposits, rec.deposits),
+      sales: merge(state.rec.sales, rec.sales),
+      transfers: merge(state.rec.transfers, rec.transfers)
+    };
     save(); render(); toast('Respaldo importado ✔');
   }
 
@@ -1331,6 +1645,57 @@
     formType = 'gasto'; applyFormType(); $('f-pay').value = 'alc'; showTab('movs');
   });
 
+  /* Recargas: agregar saldo, pasar a ingreso, registrar venta */
+  $('rec-add').addEventListener('click', function () {
+    var a = recAmount(); if (a === null) return;
+    state.rec.deposits.push({ id: uid(), date: todayStr(), amount: a });
+    save(); $('rec-amount').value = ''; render();
+    toast('Agregaste ' + money(a) + ' al saldo de Bampro 📲');
+  });
+  $('rec-out').addEventListener('click', function () {
+    var a = recAmount(); if (a === null) return;
+    if (a > bamBalance()) { toast('Bampro solo tiene ' + money(bamBalance()) + '.'); return; }
+    var snap = snapshot();
+    var t = { id: uid(), date: todayStr(), type: 'ingreso', concept: 'Pase desde Bampro', amount: a, cat: '', goal: '', pay: '' };
+    state.tx.push(t);
+    state.rec.transfers.push({ id: uid(), date: t.date, amount: a, txId: t.id });
+    save(); $('rec-amount').value = ''; render();
+    toast('Pasaste ' + money(a) + ' a tus ingresos ✔', function () { restore(snap); });
+  });
+
+  $('rec-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('r-error');
+    var person = $('r-person').value.trim();
+    var amountStr = $('r-amount').value.trim(), amount = Number(amountStr);
+    var profitStr = $('r-profit').value.trim(), profit = profitStr === '' ? 0 : Number(profitStr);
+    var status = $('r-status').value, date = $('r-date').value;
+    if (!person) { err.textContent = 'Escribe el nombre de la persona.'; $('r-person').focus(); return; }
+    if (!amountStr || !isFinite(amount) || amount <= 0 || amount > 1e9) { err.textContent = 'Escribe el monto de la recarga (mayor que 0).'; $('r-amount').focus(); return; }
+    if (!isFinite(profit) || profit < 0 || profit > 1e9) { err.textContent = 'La ganancia debe ser 0 o más.'; $('r-profit').focus(); return; }
+    if (STATUSES.indexOf(status) === -1) { err.textContent = 'Elige el estado.'; return; }
+    if (!validDate(date)) { err.textContent = 'Elige una fecha válida.'; return; }
+    amount = round2(amount); profit = round2(profit);
+    if (amount > bamBalance()) { err.textContent = 'Bampro solo tiene ' + money(bamBalance()) + '. Agrega saldo primero.'; return; }
+    err.textContent = '';
+    var snap = snapshot();
+    // Si ya existe esta persona con otro modo de escribir el nombre (mayúsculas), se respeta el nombre ya guardado
+    var known = state.rec.sales.filter(function (s) { return personKey(s.person) === personKey(person); })[0];
+    var sale = { id: uid(), date: date, person: known ? known.person : person.slice(0, 40), amount: amount, profit: profit, status: status, txId: '', paidDate: '' };
+    if (status === 'pagado') {
+      var t = { id: uid(), date: date, type: 'ingreso', concept: 'Recarga', amount: round2(amount + profit), cat: '', goal: '', pay: '' };
+      state.tx.push(t); sale.txId = t.id; sale.paidDate = date;
+    }
+    state.rec.sales.push(sale);
+    save();
+    $('r-person').value = ''; $('r-amount').value = ''; $('r-profit').value = '';
+    render();
+    toast('Venta registrada: ' + sale.person + ' ' + money(amount) + (status === 'pagado' ? ' · ingreso de ' + money(amount + profit) : '') + ' ✔', function () { restore(snap); });
+    $('r-person').focus();
+  });
+
+  $('rec-filter').addEventListener('change', renderRec);
+
   $('btn-export').addEventListener('click', exportData);
   $('btn-import').addEventListener('click', function () { $('file-import').click(); });
   $('file-import').addEventListener('change', function (e) {
@@ -1345,6 +1710,7 @@
 
   /* ---------- Inicio ---------- */
   $('f-date').value = defaultDate();
+  $('r-date').value = todayStr();
   render();
   showTab(tab);
 })();
