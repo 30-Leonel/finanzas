@@ -99,6 +99,7 @@
   label.check { display: flex; align-items: center; gap: 10px; font-size: .92rem; color: var(--text); font-weight: 600; }
   input:focus, select:focus, button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; }
+  button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
   .btn-main { background: var(--primary); color: #fff; font-weight: 700; min-height: 46px; padding: 0 16px; }
   .btn-main:hover { filter: brightness(1.08); }
   .btn-sec { background: var(--primary-soft); color: var(--primary); font-weight: 700; min-height: 44px; padding: 0 14px; }
@@ -162,10 +163,17 @@
   .goal-name { font-weight: 800; word-break: break-word; }
   .goal-nums { display: flex; justify-content: space-between; font-size: .9rem; gap: 8px; flex-wrap: wrap; }
   .goal-nums b { color: var(--save); }
+  .goal-nums b.spent { color: var(--expense); }
+  .goal-nums b.avail { color: var(--income); }
   .goal .meter i { background: var(--save); } .goal .meter i.ok { background: var(--income); }
   .goal-info { font-size: .85rem; color: var(--muted); margin: 0; }
+  .goal-warn { font-size: .85rem; color: var(--warn); font-weight: 700; margin: 0; }
   .goal-act { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
   .goal-act .btn-sec, .goal-act .btn-main { min-height: 44px; padding: 0 12px; }
+  .goal-spend { display: grid; grid-template-columns: 1fr 96px auto; gap: 8px; }
+  .goal-spend .btn-sec { min-height: 44px; padding: 0 12px; }
+  .goal-sub { margin: 2px 0 -2px; font-size: .78rem; color: var(--muted); font-weight: 700; }
+  .goal-hist { border-top: 1px solid var(--line); }
   .total-save { font-size: 2rem; font-weight: 800; color: var(--save); }
 
   /* Análisis */
@@ -290,7 +298,7 @@
           <div class="stat jar"><small>🐷 En tu alcancía ahora</small><b id="st-jar">C$0</b></div>
           <div class="stat bam"><small>📲 En Bampro (aparte)</small><b id="st-bam">C$0</b></div>
         </div>
-        <p class="hint">Saldo = ingresos − gastos pagados con tu saldo − lo que apartaste (metas y alcancía). Lo que pagas desde la alcancía cuenta en Gastos, pero no baja tu saldo otra vez. El saldo de Bampro no cuenta aquí hasta que lo pases a ingreso.</p>
+        <p class="hint">Saldo = ingresos − gastos pagados con tu saldo − lo que apartaste (metas y alcancía). Lo que pagas desde la alcancía cuenta en Gastos, pero no baja tu saldo otra vez. Lo que gastas desde una meta de ahorro se queda dentro de la meta y no cuenta aquí. El saldo de Bampro no cuenta aquí hasta que lo pases a ingreso.</p>
       </div>
 
       <div class="card">
@@ -410,9 +418,9 @@
         <p class="hint">Lo que metes sale de tu saldo disponible. Lo que pagas desde la alcancía cuenta como gasto en tus presupuestos y análisis, pero no baja tu saldo otra vez.</p>
       </div>
       <div class="card">
-        <h2>💰 Total en tus metas</h2>
+        <h2>💰 Total disponible en tus metas</h2>
         <div class="total-save" id="sv-total">C$0</div>
-        <p class="hint">Es lo que tienes apartado en todas tus metas. Cuando aportas, ese dinero sale de tu saldo disponible; cuando retiras, regresa.</p>
+        <p class="hint">Es lo que tienes apartado y aún no has gastado en todas tus metas (lo juntado menos lo gastado). Cuando aportas, ese dinero sale de tu saldo disponible; cuando retiras, regresa. Lo que gastas desde una meta se queda dentro de la meta.</p>
       </div>
       <div class="card">
         <h2>Nueva meta de ahorro</h2>
@@ -583,7 +591,8 @@
   var PALETTE = ['#6366f1', '#ec4899', '#14b8a6', '#f97316', '#8b5cf6', '#0ea5e9', '#84cc16', '#f43f5e', '#eab308', '#64748b'];
   var DEF_CATS = [['cat-comida', 'Comida'], ['cat-transporte', 'Transporte'], ['cat-servicios', 'Servicios'],
                   ['cat-estudios', 'Estudios'], ['cat-salud', 'Salud'], ['cat-ocio', 'Ocio'], ['cat-otros', 'Otros']];
-  var TYPES = ['ingreso', 'gasto', 'ahorro', 'retiro', 'alcancia', 'alcretiro'];
+  // 'metagasto' = gasto hecho con dinero de una meta de ahorro (se queda dentro de la meta)
+  var TYPES = ['ingreso', 'gasto', 'ahorro', 'retiro', 'alcancia', 'alcretiro', 'metagasto'];
   var STATUSES = ['pagado', 'pendiente', 'especial'];
   var STATUS_LABEL = { pagado: 'Ya pagó', pendiente: 'No ha pagado', especial: 'Especial' };
   var STATUS_COLOR = { pagado: '#16a34a', pendiente: '#d97706', especial: '#8b5cf6' };
@@ -746,6 +755,7 @@
   function sums(m) {
     var r = { ing: 0, gas: 0, gasAlc: 0, aho: 0, ret: 0, alcDep: 0, alcRet: 0, byCat: {}, n: 0 };
     monthTx(m).forEach(function (t) {
+      if (t.type === 'metagasto') return;   // los gastos de una meta se quedan dentro de la meta
       r.n++;
       if (t.type === 'ingreso') r.ing += t.amount;
       else if (t.type === 'gasto') { r.gas += t.amount; if (t.pay === 'alc') r.gasAlc += t.amount; var k = catKey(t.cat); r.byCat[k] = (r.byCat[k] || 0) + t.amount; }
@@ -771,15 +781,31 @@
     });
     return round2(s);
   }
-  function goalSaved(id) {
+  // Juntado en la meta = aportes − retiros
+  function goalSaved(id, skipId) {
     var s = 0;
     state.tx.forEach(function (t) {
+      if (t.id === skipId) return;
       if (t.type !== 'ahorro' && t.type !== 'retiro') return;
       if (goalKey(t.goal) !== id) return;
       s += t.type === 'ahorro' ? t.amount : -t.amount;
     });
     return round2(s);
   }
+  // Gastado de la meta = lo que se pagó con ese ahorro
+  function goalSpent(id, skipId) {
+    var s = 0;
+    state.tx.forEach(function (t) {
+      if (t.id === skipId) return;
+      if (t.type !== 'metagasto' || goalKey(t.goal) !== id) return;
+      s += t.amount;
+    });
+    return round2(s);
+  }
+  // Disponible = juntado − gastado
+  function goalAvail(id, skipId) { return round2(goalSaved(id, skipId) - goalSpent(id, skipId)); }
+  // Una meta con fecha límite ya vencida no acepta más aportes
+  function goalExpired(g) { return !!(g && g.id && g.deadline && todayStr() > g.deadline); }
   // Saldo de Bampro = lo que agregaste − recargas enviadas (pagadas, pendientes o especiales) − lo pasado a ingreso
   function bamBalance(skipDepId) {
     var s = 0;
@@ -962,8 +988,13 @@
     clear(sel);
     var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Ahorro general (sin meta)'; sel.appendChild(o0);
     var oa = document.createElement('option'); oa.value = '__alc'; oa.textContent = '🐷 Alcancía de monedas'; sel.appendChild(oa);
-    state.goals.forEach(function (g) { var o = document.createElement('option'); o.value = g.id; o.textContent = g.name; sel.appendChild(o); });
+    state.goals.forEach(function (g) {
+      var o = document.createElement('option'); o.value = g.id; o.textContent = g.name;
+      if (goalExpired(g)) { o.disabled = true; o.textContent = g.name + ' (venció)'; }
+      sel.appendChild(o);
+    });
     if (cur) sel.value = cur;
+    if (sel.selectedOptions && sel.selectedOptions[0] && sel.selectedOptions[0].disabled) sel.value = '';
   }
 
   function applyFormType() {
@@ -980,6 +1011,7 @@
     var box = $('mv-list'); clear(box);
     var f = $('mv-filter').value;
     var list = monthTx(selMonth).filter(function (t) {
+      if (t.type === 'metagasto') return false;   // se ven dentro de cada meta, en la pestaña Ahorro
       if (f === 'todos') return true;
       if (f === 'alcancia') return t.type === 'alcancia' || t.type === 'alcretiro' || (t.type === 'gasto' && t.pay === 'alc');
       return t.type === f || (f === 'ahorro' && t.type === 'retiro');
@@ -1006,6 +1038,7 @@
       del.addEventListener('click', function () {
         if (!confirm('¿Eliminar "' + label + '" (' + money(t.amount) + ')?')) return;
         if (t.type === 'alcancia' && jarBalance(t.id) < 0) { toast('No puedes borrar este depósito: ya usaste esas monedas de la alcancía.'); return; }
+        if (t.type === 'ahorro' && goalAvail(goalKey(t.goal), t.id) < 0) { toast('No puedes borrar este aporte: ya gastaste o retiraste ese dinero de la meta.'); return; }
         var snap = snapshot();
         state.tx = state.tx.filter(function (x) { return x.id !== t.id; });
         // Si este ingreso venía de Recargas, se ajusta el registro de Recargas para no dejarlo desfasado
@@ -1026,13 +1059,16 @@
   }
 
   /* ---------- Render: Ahorro ---------- */
+  var openGoal = {};            // metas con la lista de gastos desplegada
   function renderGoals() {
     var box = $('goal-list'); clear(box);
     var total = 0;
     var all = [{ id: '', name: 'Ahorro general', target: 0, deadline: '' }].concat(state.goals);
     all.forEach(function (g) {
-      var saved = goalSaved(g.id);
-      total += saved;
+      var saved = goalSaved(g.id), spent = goalSpent(g.id), avail = round2(saved - spent);
+      var expired = goalExpired(g);
+      var gkey = g.id || '_gen';
+      total += avail;
       var card = el('div', 'goal');
       var top = el('div', 'goal-top');
       top.appendChild(el('div', 'goal-name', (g.id ? '🎯 ' : '💰 ') + g.name));
@@ -1040,7 +1076,7 @@
         var del = el('button', 'del', '✕'); del.type = 'button';
         del.setAttribute('aria-label', 'Eliminar la meta ' + g.name);
         del.addEventListener('click', function () {
-          if (!confirm('¿Eliminar la meta "' + g.name + '"? Lo ahorrado pasará a "Ahorro general".')) return;
+          if (!confirm('¿Eliminar la meta "' + g.name + '"? Lo ahorrado y sus gastos pasarán a "Ahorro general".')) return;
           state.goals = state.goals.filter(function (x) { return x.id !== g.id; }); save(); render();
         });
         top.appendChild(del);
@@ -1080,6 +1116,14 @@
         }
         card.appendChild(el('p', 'goal-info', info));
       }
+      if (expired) card.appendChild(el('p', 'goal-warn', '⏰ La fecha límite ya pasó: no se pueden registrar más aportes.'));
+
+      // Gastado y disponible dentro de la meta
+      var nums2 = el('div', 'goal-nums');
+      var sp1 = el('span', ''); sp1.appendChild(document.createTextNode('Gastado ')); sp1.appendChild(el('b', 'spent', money(spent)));
+      var sp2 = el('span', ''); sp2.appendChild(document.createTextNode('Disponible ')); sp2.appendChild(el('b', 'avail', money(avail)));
+      nums2.appendChild(sp1); nums2.appendChild(sp2);
+      card.appendChild(nums2);
 
       var act = el('div', 'goal-act');
       var inp = document.createElement('input');
@@ -1087,24 +1131,85 @@
       inp.setAttribute('inputmode', 'decimal'); inp.setAttribute('aria-label', 'Monto para ' + g.name);
       var bAdd = el('button', 'btn-main', 'Aportar'); bAdd.type = 'button';
       var bOut = el('button', 'btn-sec', 'Retirar'); bOut.type = 'button';
+      if (expired) { bAdd.disabled = true; bAdd.title = 'La fecha límite ya pasó'; }
       function amountOf() {
         var a = Number(inp.value);
         if (!inp.value.trim() || !isFinite(a) || a <= 0 || a > 1e9) { toast('Escribe un monto mayor que 0.'); inp.focus(); return null; }
         return round2(a);
       }
       bAdd.addEventListener('click', function () {
+        if (goalExpired(g)) { toast('La fecha límite de esta meta ya pasó: no se pueden registrar más aportes.'); return; }
         var a = amountOf(); if (a === null) return;
         state.tx.push({ id: uid(), date: todayStr(), type: 'ahorro', concept: 'Aporte a ' + g.name, amount: a, cat: '', goal: g.id });
         save(); render(); toast('Aportaste ' + money(a) + ' a ' + g.name + ' ✔');
       });
       bOut.addEventListener('click', function () {
         var a = amountOf(); if (a === null) return;
-        if (a > goalSaved(g.id)) { toast('No puedes retirar más de lo ahorrado (' + money(goalSaved(g.id)) + ').'); return; }
+        if (a > goalAvail(g.id)) { toast('No puedes retirar más de lo disponible (' + money(goalAvail(g.id)) + ').'); return; }
         state.tx.push({ id: uid(), date: todayStr(), type: 'retiro', concept: 'Retiro de ' + g.name, amount: a, cat: '', goal: g.id });
         save(); render(); toast('Retiraste ' + money(a) + ' de ' + g.name + '.');
       });
       act.appendChild(inp); act.appendChild(bAdd); act.appendChild(bOut);
       card.appendChild(act);
+
+      // Registrar en qué se gastó el ahorro de esta meta
+      card.appendChild(el('div', 'goal-sub', 'Gastar de esta meta'));
+      var sf = el('div', 'goal-spend');
+      var sc = document.createElement('input');
+      sc.type = 'text'; sc.maxLength = 60; sc.placeholder = 'En qué lo gastaste';
+      sc.setAttribute('aria-label', 'En qué gastaste el ahorro de ' + g.name);
+      var sa = document.createElement('input');
+      sa.type = 'number'; sa.min = '0'; sa.step = '0.01'; sa.placeholder = 'C$';
+      sa.setAttribute('inputmode', 'decimal'); sa.setAttribute('aria-label', 'Monto gastado de ' + g.name);
+      var sb = el('button', 'btn-sec', 'Gastar'); sb.type = 'button';
+      sb.addEventListener('click', function () {
+        var cc = sc.value.trim();
+        if (!cc) { toast('Escribe en qué gastaste.'); sc.focus(); return; }
+        var a = Number(sa.value);
+        if (!sa.value.trim() || !isFinite(a) || a <= 0 || a > 1e9) { toast('Escribe un monto mayor que 0.'); sa.focus(); return; }
+        a = round2(a);
+        if (a > goalAvail(g.id)) { toast('Solo tienes ' + money(goalAvail(g.id)) + ' disponible en esta meta.'); return; }
+        var t = { id: uid(), date: todayStr(), type: 'metagasto', concept: cc.slice(0, 60), amount: a, cat: '', goal: g.id, pay: '' };
+        state.tx.push(t); save(); render();
+        toast('Gastaste ' + money(a) + ' de ' + g.name + ' en ' + cc.slice(0, 30), function () {
+          state.tx = state.tx.filter(function (x) { return x.id !== t.id; }); save(); render();
+        });
+      });
+      sf.appendChild(sc); sf.appendChild(sa); sf.appendChild(sb);
+      card.appendChild(sf);
+
+      // Historial de gastos de la meta
+      var spends = state.tx.filter(function (t) { return t.type === 'metagasto' && goalKey(t.goal) === g.id; })
+        .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.id < b.id ? 1 : -1); });
+      if (spends.length) {
+        var open = !!openGoal[gkey];
+        var tg = el('button', 'link', open ? 'Ocultar gastos' : 'Ver gastos (' + spends.length + ')'); tg.type = 'button';
+        tg.style.justifySelf = 'start';
+        tg.addEventListener('click', function () { openGoal[gkey] = !open; renderGoals(); });
+        card.appendChild(tg);
+        if (open) {
+          var hist = el('div', 'goal-hist');
+          spends.forEach(function (t) {
+            var row = el('div', 'mv');
+            row.appendChild(el('div', 'mv-date', shortDate(t.date)));
+            var mn = el('div', 'mv-main');
+            mn.appendChild(el('div', 'mv-name', t.concept || 'Gasto de la meta'));
+            row.appendChild(mn);
+            row.appendChild(el('div', 'mv-amt gasto', '−' + money(t.amount)));
+            var dd = el('button', 'del', '✕'); dd.type = 'button';
+            dd.setAttribute('aria-label', 'Eliminar el gasto ' + (t.concept || ''));
+            dd.addEventListener('click', function () {
+              var snap = snapshot();
+              state.tx = state.tx.filter(function (x) { return x.id !== t.id; });
+              save(); render();
+              toast('Gasto eliminado: ' + money(t.amount) + ' vuelven a la meta', function () { restore(snap); });
+            });
+            row.appendChild(dd);
+            hist.appendChild(row);
+          });
+          card.appendChild(hist);
+        }
+      }
       box.appendChild(card);
     });
     $('sv-total').textContent = money(total);
@@ -1571,6 +1676,9 @@
     var cat = '', goal = '', pay = '', type = formType;
     if (formType === 'gasto') { cat = $('f-cat').value; pay = $('f-pay').value === 'alc' ? 'alc' : ''; }
     if (formType === 'ahorro') goal = $('f-goal').value;
+    if (formType === 'ahorro' && goal && goal !== '__alc' && goalExpired(goalById(goal))) {
+      err.textContent = 'La fecha límite de esa meta ya pasó: no se pueden registrar más aportes.'; return;
+    }
     if (formType === 'ahorro' && goal === '__alc') { type = 'alcancia'; goal = ''; }
     if (formType === 'ahorro' && !concept) concept = type === 'alcancia' ? 'Monedas a la alcancía' : (goal && goalById(goal) ? 'Aporte a ' + goalById(goal).name : 'Aporte a ahorro');
     if (pay === 'alc' && round2(amount) > jarBalance()) { err.textContent = 'La alcancía solo tiene ' + money(jarBalance()) + '.'; return; }
