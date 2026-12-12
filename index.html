@@ -806,6 +806,8 @@
   function goalAvail(id, skipId) { return round2(goalSaved(id, skipId) - goalSpent(id, skipId)); }
   // Una meta con fecha límite ya vencida no acepta más aportes
   function goalExpired(g) { return !!(g && g.id && g.deadline && todayStr() > g.deadline); }
+  // Se puede gastar de una meta cuando ya pasó su fecha límite, o si no tiene fecha límite (ej. Ahorro general)
+  function goalCanSpend(g) { return !g.deadline || todayStr() > g.deadline; }
   // Saldo de Bampro = lo que agregaste − recargas enviadas (pagadas, pendientes o especiales) − lo pasado a ingreso
   function bamBalance(skipDepId) {
     var s = 0;
@@ -1067,6 +1069,7 @@
     all.forEach(function (g) {
       var saved = goalSaved(g.id), spent = goalSpent(g.id), avail = round2(saved - spent);
       var expired = goalExpired(g);
+      var canSpend = goalCanSpend(g);
       var gkey = g.id || '_gen';
       total += avail;
       var card = el('div', 'goal');
@@ -1119,11 +1122,13 @@
       if (expired) card.appendChild(el('p', 'goal-warn', '⏰ La fecha límite ya pasó: no se pueden registrar más aportes.'));
 
       // Gastado y disponible dentro de la meta
-      var nums2 = el('div', 'goal-nums');
-      var sp1 = el('span', ''); sp1.appendChild(document.createTextNode('Gastado ')); sp1.appendChild(el('b', 'spent', money(spent)));
-      var sp2 = el('span', ''); sp2.appendChild(document.createTextNode('Disponible ')); sp2.appendChild(el('b', 'avail', money(avail)));
-      nums2.appendChild(sp1); nums2.appendChild(sp2);
-      card.appendChild(nums2);
+      if (canSpend || spent > 0) {
+        var nums2 = el('div', 'goal-nums');
+        var sp1 = el('span', ''); sp1.appendChild(document.createTextNode('Gastado ')); sp1.appendChild(el('b', 'spent', money(spent)));
+        var sp2 = el('span', ''); sp2.appendChild(document.createTextNode('Disponible ')); sp2.appendChild(el('b', 'avail', money(avail)));
+        nums2.appendChild(sp1); nums2.appendChild(sp2);
+        card.appendChild(nums2);
+      }
 
       var act = el('div', 'goal-act');
       var inp = document.createElement('input');
@@ -1153,6 +1158,9 @@
       card.appendChild(act);
 
       // Registrar en qué se gastó el ahorro de esta meta
+      if (!canSpend) {
+        card.appendChild(el('p', 'goal-info', '🔒 Podrás gastar de esta meta después del ' + g.deadline.split('-').reverse().join('/') + '.'));
+      } else {
       card.appendChild(el('div', 'goal-sub', 'Gastar de esta meta'));
       var sf = el('div', 'goal-spend');
       var sc = document.createElement('input');
@@ -1163,6 +1171,7 @@
       sa.setAttribute('inputmode', 'decimal'); sa.setAttribute('aria-label', 'Monto gastado de ' + g.name);
       var sb = el('button', 'btn-sec', 'Gastar'); sb.type = 'button';
       sb.addEventListener('click', function () {
+        if (!goalCanSpend(g)) { toast('Podrás gastar de esta meta después de su fecha límite.'); return; }
         var cc = sc.value.trim();
         if (!cc) { toast('Escribe en qué gastaste.'); sc.focus(); return; }
         var a = Number(sa.value);
@@ -1177,6 +1186,7 @@
       });
       sf.appendChild(sc); sf.appendChild(sa); sf.appendChild(sb);
       card.appendChild(sf);
+      }
 
       // Historial de gastos de la meta
       var spends = state.tx.filter(function (t) { return t.type === 'metagasto' && goalKey(t.goal) === g.id; })
